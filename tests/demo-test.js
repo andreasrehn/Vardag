@@ -170,6 +170,15 @@ cur='sv/solo'; p = await newPage('sv'); await setHH(p,'solo');
 ok('solo has only Mitt door', !(await has(p,'.door.shared')) && (await has(p,'.door.mine')));
 ok('month round reminder on home', (await text(p)).includes('Dags för månadsrundan'));
 await go(p,'mine'); await tab(p,'cal'); await checkOverflow(p,'solo calendar');
+// mark single days without a fixed schedule
+const days = await p.evaluate(()=>[...document.querySelectorAll('.cal-day:not(.out)')].slice(9,12).map(c=>c.dataset.d));
+await click(p,'[data-act=markMode]'); await wait(p);
+for (const d of days) { await click(p,`[data-act=selDay][data-d="${d}"]`); await wait(p,120); }
+await click(p,`[data-act=selDay][data-d="${days[1]}"]`); await wait(p,120);
+const marked = await p.evaluate(()=>[...document.querySelectorAll('.cal-day')].filter(c=>c.querySelector('.stayband')).map(c=>c.dataset.d));
+ok('tap marks days and tap again unmarks', marked.includes(days[0]) && marked.includes(days[2]) && !marked.includes(days[1]), marked.join(','));
+await click(p,'[data-act=markMode]'); await wait(p);
+for (const d of [days[0], days[2]]) { await click(p,'[data-act=markMode]'); await click(p,`[data-act=selDay][data-d="${d}"]`); await wait(p,120); await click(p,'[data-act=markMode]'); }
 await click(p,'[data-act=schedule]'); await wait(p); ok('schedule defaults to week on, week off', await p.evaluate(()=>document.querySelector('#sc-pattern').value==='vv'));
 await submit(p,'#schedForm'); await wait(p,150);
 ok('schedule shown in Mitt', (await text(p)).includes('Vecka-vecka'));
