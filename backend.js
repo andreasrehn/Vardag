@@ -151,9 +151,13 @@
     [/already registered|already exists/i, "Det finns redan ett konto med den e-posten. Logga in i stället."],
     [/password should be at least|weak password|password is too/i, "Lösenordet är för svagt. Använd minst 10 tecken."],
     [/rate limit|too many/i, "För många försök. Vänta en stund och försök igen."],
-    [/network|fetch/i, "Ingen kontakt med servern. Kontrollera internetanslutningen."]
+    [/network|fetch|load failed|timed? ?out|aborted/i, "Ingen kontakt med servern. Kontrollera internetanslutningen. Fungerar den, kan databasen vara pausad – se README."],
+    [/signups? not allowed|signup is disabled/i, "Det går inte att skapa konton just nu. Slå på e-postinloggning i Supabase."],
+    [/error sending|sending confirmation|smtp/i, "Kontot kunde inte skapas eftersom bekräftelsemejlet inte gick att skicka. Stäng av Confirm email i Supabase medan ni testar."],
+    [/could not find the function|schema cache|relation .* does not exist/i, "Databasen är inte färdig. Kör filen supabase/schema.sql i Supabase."]
   ];
-  const friendly = m => (ERRORS.find(([re]) => re.test(m || "")) || [0, "Något gick fel. Försök igen."])[1];
+  // Unknown errors keep their original text, so the cause can be read off the screen.
+  const friendly = m => { const hit = ERRORS.find(([re]) => re.test(m || "")); return hit ? hit[1] : "Något gick fel. Försök igen." + (m ? ` (${String(m).slice(0, 160)})` : ""); };
   function authHTML() {
     const join = (() => { try { return new URL(location.href).searchParams.get("join") || sessionStorage.getItem("vardagen.join"); } catch (e) { return null; } })();
     const langs = [["sv", "Svenska"], ["nb", "Norsk"], ["da", "Dansk"], ["en", "English"]];

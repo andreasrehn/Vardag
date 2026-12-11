@@ -94,6 +94,14 @@ skicka till adresser i ditt eget Supabase-team och bara ett fåtal per timme. D�
 
 ---
 
+## Om appen säger "Ingen kontakt med servern"
+
+Supabase pausar gratisprojekt efter en vecka utan användning. Logga in på
+[supabase.com](https://supabase.com), öppna projektet och tryck **Restore project**. Det tar några minuter,
+och sedan fungerar appen igen med all data kvar.
+
+---
+
 ## Så är appen byggd
 
 | Fil | Vad den gör |
