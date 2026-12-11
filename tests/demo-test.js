@@ -146,14 +146,14 @@ ok('no JS errors', p.errs.length===0, p.errs.join(' | '));
 await p.close();
 
 // ---------- every household type ----------
-for (const hh of ['separeradpartner','sambo','sambobarn','ensam']) {
+for (const hh of ['separeradpartner','sambo','sambobarn','ensam','solo']) {
   cur='sv/'+hh; p = await newPage('sv'); await setHH(p,hh);
   const t = await text(p);
   ok('home renders', t.includes('Mitt'));
-  ok('shared door as expected', (await has(p,'.door.shared')) === (hh!=='ensam'));
+  ok('shared door as expected', (await has(p,'.door.shared')) === !['ensam','solo'].includes(hh));
   ok('hem door as expected', (await has(p,'.door.hem')) === (hh==='separeradpartner'));
   await checkOverflow(p,'home');
-  if (hh!=='ensam') { await go(p,'shared');
+  if (!['ensam','solo'].includes(hh)) { await go(p,'shared');
     for (const tb of ['cal','money','shop','chores','lov','kids']) { if (await click(p,`[data-t=${tb}]`)) { await wait(p); await checkOverflow(p,'shared '+tb); } }
     if (hh.startsWith('sambo')) { await tab(p,'shop'); await fill(p,'#add-shop','Gemensam vara'); await submit(p,'form[data-form=add][data-kind=shop]'); await wait(p,120);
       await go(p,'mine'); await tab(p,'lists'); ok('shared shop visible in Mine', (await text(p)).includes('Gemensam vara')); }
@@ -164,11 +164,56 @@ for (const hh of ['separeradpartner','sambo','sambobarn','ensam']) {
   ok('no JS errors', p.errs.length===0, p.errs.join(' | ')); await p.close();
 }
 
+
+// ---------- Bara jag: schedule in Mitt, change days, accounts ----------
+cur='sv/solo'; p = await newPage('sv'); await setHH(p,'solo');
+ok('solo has only Mitt door', !(await has(p,'.door.shared')) && (await has(p,'.door.mine')));
+ok('month round reminder on home', (await text(p)).includes('Dags för månadsrundan'));
+await go(p,'mine'); await tab(p,'cal'); await checkOverflow(p,'solo calendar');
+await click(p,'[data-act=schedule]'); await wait(p); ok('schedule defaults to week on, week off', await p.evaluate(()=>document.querySelector('#sc-pattern').value==='vv'));
+await submit(p,'#schedForm'); await wait(p,150);
+ok('schedule shown in Mitt', (await text(p)).includes('Vecka-vecka'));
+const whoBefore = await text(p,'.list .item .t');
+await click(p,'[data-act=stayEdit]'); await wait(p); ok('change days sheet', await has(p,'#stayForm'));
+await submit(p,'#stayForm'); await wait(p,200);
+const whoAfter = await text(p,'.list .item .t');
+ok('changed day flips who has the children', whoBefore !== whoAfter, whoBefore+' -> '+whoAfter);
+await click(p,'[data-act=stayEdit]'); await wait(p); await p.evaluate(()=>document.querySelector('[data-act=stayReset]').click()); await wait(p,200);
+ok('reset restores schedule', (await text(p,'.list .item .t')) === whoBefore);
+await go(p,'home'); ok('home shows where the children are', /Barnen är hos (dig|den andra föräldern) idag/.test(await text(p)));
+await go(p,'mine'); await tab(p,'accounts'); await checkOverflow(p,'accounts');
+const total0 = await text(p,'.stat .big');
+await click(p,'[data-act=round]'); await wait(p);
+ok('round prefilled with monthly amounts', await p.evaluate(()=>[...document.querySelectorAll('.rd-amt')].some(i=>i.value==='2000')));
+await submit(p,'#roundForm'); await wait(p,200);
+ok('round keeps total when money moves between own accounts', (await text(p,'.stat .big')) === total0, total0+' vs '+(await text(p,'.stat .big')));
+ok('round marked done', (await text(p)).includes('Månadsrundan är gjord'));
+await go(p,'home'); ok('reminder gone after round', !(await text(p)).includes('Dags för månadsrundan')); await go(p,'mine'); await tab(p,'accounts');
+await click(p,'[data-act=payBill]'); await wait(p); await fill(p,'#tx-what','Tandläkare'); await fill(p,'#tx-amount','1200'); await fill(p,'#tx-cat','Hälsa'); await submit(p,'#txForm'); await wait(p,200);
+ok('bill payment listed', (await text(p)).includes('Tandläkare'));
+ok('bill counted per category', (await text(p,'.bars')).includes('Hälsa'));
+await click(p,'[data-act=accNew]'); await wait(p); await fill(p,'#acc-name','Semesterkonto'); await fill(p,'#acc-start','5000'); await fill(p,'#acc-monthly','300'); await submit(p,'#accForm'); await wait(p,200);
+ok('account added', (await text(p)).includes('Semesterkonto'));
+await p.evaluate(()=>{ const b=[...document.querySelectorAll('[data-act=accOpen]')].find(x=>x.innerText.includes('Semesterkonto')); b.click(); }); await wait(p);
+await click(p,'#sheetRoot [data-act=txNew][data-type=deposit]'); await wait(p); await fill(p,'#tx-amount','1000');
+await p.evaluate(()=>{ const s=document.querySelector('#tx-from'); s.value=[...s.options].find(o=>o.text.includes('Sparkonto')).value; }); await submit(p,'#txForm'); await wait(p,200);
+const accLine = n => p.evaluate(n=>([...document.querySelectorAll('[data-act=accOpen]')].find(x=>x.innerText.includes(n))?.innerText||'').replace(/[\u00a0\u202f]/g,' '), n);
+ok('transfer adds to target', (await accLine('Semesterkonto')).includes('6 000'), await accLine('Semesterkonto'));
+const spar = await accLine('Sparkonto');
+await p.evaluate(()=>{ const b=[...document.querySelectorAll('[data-act=accOpen]')].find(x=>x.innerText.includes('Semesterkonto')); b.click(); }); await wait(p);
+await p.evaluate(()=>{ const b=[...document.querySelectorAll('#sheetRoot [data-act=txOpen]')].find(x=>x.innerText.includes('Sparkonto')); b.click(); }); await wait(p);
+await click(p,'[data-act=del]'); await wait(p); await click(p,'[data-act=del]'); await wait(p,250);
+ok('deleting a transfer restores both accounts', (await accLine('Semesterkonto')).includes('5 000') && (await accLine('Sparkonto')) !== spar, (await accLine('Semesterkonto'))+' / '+(await accLine('Sparkonto')));
+await p.evaluate(()=>{ const b=[...document.querySelectorAll('[data-act=accOpen]')].find(x=>x.innerText.includes('Semesterkonto')); b.click(); }); await wait(p);
+await click(p,'#sheetRoot [data-act=accAdjust]'); await wait(p); await fill(p,'#adj-bal','5250'); await submit(p,'#adjForm'); await wait(p,200);
+ok('adjust balance', (await accLine('Semesterkonto')).includes('5 250'));
+ok('no JS errors', p.errs.length===0, p.errs.join(' | ')); await p.close();
+
 // ---------- languages + dark mode screens ----------
 for (const lang of ['sv','en','nb','da']) for (const dark of [false,true]) {
   cur=lang+(dark?'/dark':'/light'); p = await newPage(lang, dark);
   for (const v of ['home','shared','mine']) { await go(p,v); await checkOverflow(p,v);
-    if (v!=='home') for (const tb of ['cal','money','lov','kids','budget','lists','archive']) if (await click(p,`[data-t=${tb}]`)) { await wait(p); await checkOverflow(p,v+'/'+tb); } }
+    if (v!=='home') for (const tb of ['cal','money','lov','kids','budget','accounts','lists','archive']) if (await click(p,`[data-t=${tb}]`)) { await wait(p); await checkOverflow(p,v+'/'+tb); } }
   const bg = await p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
   ok('body background set', bg && bg!=='rgba(0, 0, 0, 0)', bg);
   if (lang!=='sv') { await go(p,'home'); ok('home translated', !(await text(p)).includes('Idag och i morgon')); }

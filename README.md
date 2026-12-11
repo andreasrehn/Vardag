@@ -2,7 +2,11 @@
 
 Kalender, kvitton och listor för familjen – och en privat del bara för dig.
 Appen fungerar på svenska, norska, danska och engelska och anpassar sig efter hur man bor:
-separerad med barn (även med ny partner), bor ensam, sambo och sambo med barn.
+separerad med barn (även med ny partner), **bara jag**, bor ensam, sambo och sambo med barn.
+
+**Bara jag** är för dig som vill ha allt privat: barnens boendeschema i din egen kalender
+(enstaka dagar och lov ändrar du själv), och under **Mitt → Konton** alla dina konton med saldo,
+en månadsrunda där du fyller på dem, och betalningar som summeras per kategori och år.
 
 Det här är en webbapp som installeras på telefonens hemskärm. Den öppnas i helskärm med egen ikon,
 precis som en vanlig app. Data sparas i Supabase (en databas i EU) och är kopplad till kontot,

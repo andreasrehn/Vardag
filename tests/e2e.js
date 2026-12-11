@@ -136,8 +136,33 @@ const ok = (n, c, info = "") => results.push({ ctx: ctxName, n, pass: !!c, info 
   ok("A signs in again", await until(A, () => has(A, ".door.mine")));
   ok("A sees B's name after new sign-in", await until(A, async () => { await click(A, ".door.shared"); return (await text(A)).includes("Mamma"); }));
 
+
+  // ---------- D uses Bara jag: accounts and schedule are stored privately ----------
+  ctxName = "Bara jag";
+  const D = await person("D");
+  ok("D signs up", await signUp(D, "d@example.com"));
+  await onboard(D, "solo", "Andreas");
+  ok("D has only Mitt", !(await has(D, ".door.shared")) && (await has(D, ".door.mine")));
+  await click(D, ".door.mine"); await wait(D); await click(D, "[data-t=cal]"); await wait(D);
+  await click(D, "[data-act=schedule]"); await wait(D); await submit(D, "#schedForm");
+  ok("D schedule saved", await until(D, async () => (await text(D)).includes("Vecka-vecka")));
+  await click(D, "[data-t=accounts]"); await wait(D); await click(D, "[data-act=accNew]"); await wait(D);
+  await fill(D, "#acc-name", "Lönekonto"); await fill(D, "#acc-type", "lon"); await fill(D, "#acc-start", "10000"); await submit(D, "#accForm");
+  ok("D account 1", await until(D, async () => (await text(D)).includes("Lönekonto")));
+  await click(D, "[data-act=accNew]"); await wait(D);
+  await fill(D, "#acc-name", "Sparkonto"); await fill(D, "#acc-start", "20000"); await fill(D, "#acc-monthly", "1500"); await submit(D, "#accForm");
+  ok("D account 2", await until(D, async () => (await text(D)).includes("Sparkonto")));
+  await click(D, "[data-act=round]"); await wait(D, 300); await fill(D, "#rd-income", "25000"); await submit(D, "#roundForm");
+  const norm = s => s.replace(/[  ]/g, " ");
+  ok("D round saved", await until(D, async () => norm(await text(D)).includes("21 500 kr")), norm(await text(D, "#app")).slice(0, 300));
+  await D.reload(); await wait(D, 800);
+  await click(D, "[data-act=go][data-v=home]"); await wait(D); await click(D, ".door.mine"); await wait(D); await click(D, "[data-t=accounts]");
+  ok("D accounts persist after reload", await until(D, async () => norm(await text(D)).includes("55 000 kr")), norm(await text(D, "#app")).slice(0, 300));
+  await click(D, "[data-t=cal]"); ok("D schedule persists", await until(D, async () => (await text(D)).includes("Vecka-vecka")));
+  ok("A cannot see D's accounts", !(await text(A)).includes("Sparkonto"));
+
   ctxName = "errors";
-  for (const p of [A, B, C]) ok(p.label + " had no JS errors", p.errs.length === 0, p.errs.join(" | "));
+  for (const p of [A, B, C, D]) ok(p.label + " had no JS errors", p.errs.length === 0, p.errs.join(" | "));
   await b.close();
   const fails = results.filter(r => !r.pass);
   console.log(`${results.length} checks, ${fails.length} failed`);
